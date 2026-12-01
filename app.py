@@ -35,23 +35,19 @@ from scoring import (
 # 2. AZURE AI FOUNDRY AGENT CONFIGURATION
 # ============================================================
 
-# Saved Azure AI Foundry project endpoint.
+# Existing Azure AI Foundry project and saved Agent.
 FOUNDRY_PROJECT_ENDPOINT = (
     "https://retail-foundry-2-resource.services.ai.azure.com/"
     "api/projects/retail-foundry-2"
 )
-
-# Existing saved Foundry Agent.
 FOUNDRY_AGENT_NAME = "retail-delivery-risk-agent"
 
-
-# Azure CLI installation path.
-# This allows Azure Identity to locate az.cmd on this laptop.
-
+# Optional local Azure CLI path. Used only when Service Principal
+# credentials are not configured.
 AZURE_CLI_BIN = Path(
     os.getenv(
         "AZURE_CLI_BIN",
-        r"E:\AzureCLI\azure-cli-2.94.0-x64\bin"
+        r"E:\\AzureCLI\\azure-cli-2.94.0-x64\\bin"
     )
 )
 
@@ -61,6 +57,71 @@ if AZURE_CLI_BIN.is_dir():
         + os.pathsep
         + os.environ.get("PATH", "")
     )
+
+
+def _read_setting(name):
+    """
+    Read a setting from environment variables first, then Streamlit
+    secrets. Values are never displayed in the application.
+    """
+    value = os.getenv(name)
+
+    if value:
+        return value.strip()
+
+    try:
+        value = st.secrets[name]
+    except Exception:
+        value = None
+
+    if value is None:
+        return None
+
+    value = str(value).strip()
+    return value or None
+
+
+def _create_foundry_credential():
+    """
+    Cloud:
+        Use Service Principal credentials stored in Streamlit Secrets.
+
+    Local:
+        Fall back to the Azure CLI identity after `az login`.
+
+    Required Streamlit Secrets for cloud deployment:
+        AZURE_TENANT_ID
+        AZURE_CLIENT_ID
+        AZURE_CLIENT_SECRET
+    """
+    from azure.identity import ClientSecretCredential, AzureCliCredential
+
+    tenant_id = _read_setting("AZURE_TENANT_ID")
+    client_id = _read_setting("AZURE_CLIENT_ID")
+    client_secret = _read_setting("AZURE_CLIENT_SECRET")
+
+    configured = [tenant_id, client_id, client_secret]
+
+    # Avoid silently using a different identity if the Service
+    # Principal configuration is only partially provided.
+    if any(configured) and not all(configured):
+        raise RuntimeError(
+            "Incomplete Service Principal configuration. "
+            "Set AZURE_TENANT_ID, AZURE_CLIENT_ID and "
+            "AZURE_CLIENT_SECRET together."
+        )
+
+    if all(configured):
+        credential = ClientSecretCredential(
+            tenant_id=tenant_id,
+            client_id=client_id,
+            client_secret=client_secret
+        )
+        return credential, "Service Principal"
+
+    # Local development fallback: use the identity authenticated
+    # with Azure CLI (`az login`).
+    return AzureCliCredential(), "Azure CLI"
 
 
 # ============================================================
@@ -102,8 +163,6 @@ def explain_order_with_foundry_agent(
 
     try:
 
-        from azure.identity import AzureCliCredential
-
         from azure.ai.projects import AIProjectClient
 
         user_message = (
@@ -133,12 +192,12 @@ def explain_order_with_foundry_agent(
             )
         )
 
-        # Authenticate with the Azure CLI account signed in on this laptop.
-        # Run `az login` before starting Streamlit.
+        # Use Service Principal credentials in Streamlit Cloud.
+        # If they are not configured, use the local Azure CLI login.
+        credential, auth_source = _create_foundry_credential()
 
         with (
-            AzureCliCredential() as credential,
-
+            credential,
             AIProjectClient(
                 endpoint=FOUNDRY_PROJECT_ENDPOINT,
                 credential=credential,
@@ -276,15 +335,27 @@ with st.expander(
         FOUNDRY_AGENT_NAME
     )
 
-    st.write(
-        "Authentication:",
-        "Azure CLI account (run az login before launching Streamlit)"
+    configured_sp = all(
+        _read_setting(name)
+        for name in (
+            "AZURE_TENANT_ID",
+            "AZURE_CLIENT_ID",
+            "AZURE_CLIENT_SECRET"
+        )
     )
 
     st.write(
-        "Azure CLI path available:",
-        AZURE_CLI_BIN.exists()
+        "Authentication mode:",
+        "Service Principal (Streamlit Secrets / environment)"
+        if configured_sp
+        else "Azure CLI (local development)"
     )
+
+    if not configured_sp:
+        st.write(
+            "Azure CLI path available:",
+            AZURE_CLI_BIN.is_dir()
+        )
 
 
 # ============================================================
