@@ -1,41 +1,176 @@
-# Retail Late-Delivery Risk Dashboard
+# Retail Late-Delivery Risk Dashboard with Azure AI Foundry Agent
 
-A Streamlit dashboard built on a late-delivery model trained on the Olist retail dataset. Using only information available when an order is placed, it classifies the risk of late delivery as **High**, **Medium** or **Low**.
+An ML-powered Retail Late-Delivery Risk Dashboard built using Python, Scikit-learn, Streamlit, and Azure AI Foundry.
 
-> This tool supports decision-making and is not a precise forecast. The model's rolling AUC is approximately 0.70. The score is not a true probability; it expresses ranking only.
+The application evaluates order-level late-delivery risk using information available when an order is placed. It classifies orders into **High, Medium, and Low risk categories** and integrates an Azure AI Foundry Agent to generate contextual explanations, actionable recommendations, and business insights.
 
-## Project structure
-```
-retail_late_delivery_app/
-├── app.py              # Streamlit user interface (four tabs)
-├── scoring.py          # scoring logic (reusable by a chatbot)
-├── test_scoring.py     # short smoke test
+## Key Features
+
+- **ML-Based Risk Assessment:** Predicts late-delivery risk using a trained Scikit-learn model.
+- **Risk Classification:** Categorizes orders into High, Medium, and Low risk bands.
+- **Interactive Dashboard:** Provides order-level risk analysis and business insights through four dashboard tabs.
+- **Azure AI Foundry Agent:** Generates contextual explanations and recommendations based on the application's risk information.
+- **Business Analytics:** Includes state-level statistics, monthly trends, feature importance, and model evaluation information.
+- **Reusable Scoring Module:** Separates prediction logic from the user interface.
+
+## Technology Stack
+
+| Component | Technology |
+|---|---|
+| Programming Language | Python |
+| Machine Learning | Scikit-learn |
+| Data Processing | Pandas, NumPy |
+| Frontend | Streamlit |
+| AI Agent | Azure AI Foundry |
+| LLM Deployment | GPT-5-mini |
+| Authentication | Azure Identity |
+| Model Storage | Joblib |
+| Version Control | GitHub |
+
+## Project Structure
+
+```text
+retail_late_delivery_app_agent_test/
+│
+├── app.py
+├── scoring.py
+├── llm_helper.py
 ├── requirements.txt
-├── app_assets/         # model and small summary tables (exported from Azure)
-└── README.md
+├── README.md
+├── test_scoring.py
+├── test_agent_connection.py
+├── .gitignore
+│
+└── app_assets/
+    ├── hgb_late_model_v2.joblib
+    ├── app_config.json
+    ├── model_card.json
+    ├── feature_importance_v2.csv
+    ├── eval_gain_test.csv
+    ├── eval_gain_valid.csv
+    ├── eval_policy.csv
+    ├── monthly_stats.csv
+    ├── state_stats.csv
+    ├── risk_band_track_record.csv
+    ├── zip_loc.csv
+    └── README.txt
 ```
 
-## Local setup
-1. Install Python 3.10 to 3.13 and open a terminal in this folder.
-2. Install the dependencies: `python -m pip install -r requirements.txt`
-3. Place the contents of the exported `app_assets` folder inside `app_assets/` (see below).
-4. Run the smoke test: `python test_scoring.py`. The expected result is `ALL SMOKE TESTS PASSED`.
-5. Start the dashboard: `python -m streamlit run app.py`
+## Machine Learning Model
 
-Keep the scikit-learn version identical to the one used for training (`1.7.2`, pinned in `requirements.txt`). A different version may cause warnings or errors when the model is loaded.
+The application uses a trained late-delivery classification model developed using the Olist Brazilian E-Commerce dataset.
 
-## Exporting app_assets from Azure
-Run the following in a notebook cell, then download `retail_analytics_project/app_assets.zip` from JupyterLab:
-```python
-import shutil
-shutil.make_archive("../app_assets", "zip", "../app_assets")
+The model evaluates order-level information available at order placement to identify potential late-delivery risks.
+
+**Risk Categories:**
+- High Risk
+- Medium Risk
+- Low Risk
+
+**Model Performance:**
+- Approximate rolling AUC: 0.70
+- The model score represents relative risk ranking, not a calibrated probability.
+
+> **Disclaimer:** This application supports operational decision-making. It does not guarantee delivery outcomes or provide a precise forecast.
+
+## Azure AI Foundry Agent
+
+The application integrates an Azure AI Foundry Agent to provide natural-language explanations of delivery risks.
+
+The agent helps interpret risk information and generate contextual recommendations for business users.
+
+**Agent Configuration:**
+- Platform: Azure AI Foundry
+- Agent: `retail-delivery-risk-agent`
+- Model deployment: GPT-5-mini
+- Authentication: Azure Identity / DefaultAzureCredential
+
+## Local Installation and Setup
+
+### 1. Clone the Repository
+
+```bash
+git clone https://github.com/Anish7718/retail-late-delivery-risk-foundry-agent.git
+cd retail-late-delivery-risk-foundry-agent
 ```
-Extract the archive and copy its files into `app_assets/`.
 
-## Free deployment (Streamlit Community Cloud)
-1. Create a public GitHub repository and upload the files in this folder, including `app_assets/`.
-2. Sign in at share.streamlit.io with GitHub, choose **Create app**, select the repository, the `main` branch and `app.py`, and deploy.
-3. Never commit raw data, a `data/` folder, API keys or tokens. The files in `app_assets/` contain no order, customer or seller identifiers.
+### 2. Install Dependencies
 
-## Secrets
-Do not write API keys or tokens in the code. In Streamlit Community Cloud, store them under **Settings, Secrets** and read them with `st.secrets["NAME"]`. For local use, place them in `.streamlit/secrets.toml`, which is listed in `.gitignore`.
+Python 3.10–3.13 is recommended.
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+Keep Scikit-learn version `1.7.2` consistent with the model training environment.
+
+### 3. Configure Azure Authentication
+
+Install Azure CLI and sign in:
+
+```bash
+az login
+```
+
+Make sure the signed-in Azure identity has the required permissions to access the Azure AI Foundry project and agent.
+
+### 4. Run the Scoring Test
+
+```bash
+python test_scoring.py
+```
+
+Expected output:
+
+```text
+ALL SMOKE TESTS PASSED
+```
+
+### 5. Test Azure AI Foundry Connection
+
+```bash
+python test_agent_connection.py
+```
+
+### 6. Launch the Dashboard
+
+```bash
+python -m streamlit run app.py
+```
+
+Open the local URL displayed in the terminal.
+
+## Repository Assets
+
+The `app_assets/` directory contains the trained model, model configuration, evaluation outputs, and supporting business analytics files required by the dashboard.
+
+No raw Olist dataset is included in the repository.
+
+## Security
+
+- Never commit API keys, access tokens, passwords, or credentials.
+- Keep `.streamlit/secrets.toml` out of version control.
+- Do not upload `.env` files or local authentication credentials.
+- Use secure environment variables or the hosting platform's secrets management for deployment.
+
+## Future Improvements
+
+- Deploy the dashboard to a cloud hosting platform.
+- Add automated model monitoring.
+- Improve model performance and calibration.
+- Expand AI-generated business recommendations.
+- Integrate additional operational analytics.
+
+## Author
+
+**Anish Kumar**
+
+MCA — Artificial Intelligence & Machine Learning
+
+Chandigarh University
+
+GitHub: https://github.com/Anish7718
+
+---
+
+*This project demonstrates the integration of machine learning, business analytics, and Azure AI Foundry Agents for retail delivery-risk assessment.*
