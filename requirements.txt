@@ -1,0 +1,8 @@
+streamlit>=1.30
+pandas
+numpy
+joblib
+scikit-learn==1.7.2
+openai
+azure-ai-projects>=2.1.0
+azure-identity
